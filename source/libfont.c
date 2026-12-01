@@ -137,8 +137,8 @@ u8 * AddFontFromBitmapArray(u8 *font, u8 *texture, u8 first_char, u8 last_char, 
         fnt->empty[n] = 1;
     }
 
-    // the smallest texture (up to 512 wide) that fits every slot, within the
-    // renderer's limits (PSP: 512x512)
+    // the smallest texture that fits every slot: at most 512x1024, lowered to
+    // the renderer's own maximum texture size when it's smaller (PSP: 512x512)
     SDL_RendererInfo info;
     int max_w = 512, max_h = 1024;
 
