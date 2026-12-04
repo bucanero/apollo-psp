@@ -9,6 +9,7 @@
 #include <psprtc.h>
 #include <pspiofilemgr.h>
 #include <mini18n.h>
+#include <dbglogger_web.h>
 
 #include "saves.h"
 #include "menu.h"
@@ -432,7 +433,7 @@ static void dumpAllFingerprints(const save_entry_t* save)
 	show_message("%d/%d %s\n" APOLLO_PATH "gamekeys.txt", count, count+err, _("game keys dumped to:"), USER_STORAGE_DEV);
 }
 
-static int webReqHandler(dWebRequest_t* req, dWebResponse_t* res, void* list)
+static int webReqHandler(web_request_t* req, web_response_t* res, void* list)
 {
 	list_node_t *node;
 	save_entry_t *item;
@@ -578,7 +579,7 @@ static int webReqHandler(dWebRequest_t* req, dWebResponse_t* res, void* list)
 	return 0;
 }
 
-static void enableWebServer(dWebReqHandler_t handler, void* data, int port)
+static void enableWebServer(web_handler_t handler, void* data, int port)
 {
 	union SceNetApctlInfo ip_info;
 
@@ -589,10 +590,10 @@ static void enableWebServer(dWebReqHandler_t handler, void* data, int port)
 	sceNetApctlGetInfo(PSP_NET_APCTL_INFO_IP, &ip_info);
 	LOG("Starting local web server %s:%d ...", ip_info.ip, port);
 
-	if (dbg_webserver_start(port, handler, data))
+	if (web_server_start(port, handler, data))
 	{
 		show_message("%s http://%s:%d\n%s", _("Web Server on:"), ip_info.ip, port, _("Press OK to stop the Server."));
-		dbg_webserver_stop();
+		web_server_stop();
 	}
 	else show_message(_("Error starting Web Server!"));
 }
@@ -1525,7 +1526,7 @@ void execCodeCommand(code_entry_t* code, const char* codecmd)
 			break;
 
 		case CMD_NET_WEBSERVER:
-			enableWebServer(dbg_simpleWebServerHandler, NULL, 8080);
+			enableWebServer(web_simple_handler, NULL, 8080);
 			code->activated = 0;
 			break;
 
