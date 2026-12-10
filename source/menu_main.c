@@ -365,6 +365,14 @@ static void SetMenu(int id)
 			if (iconfile[0] && file_exists(iconfile) == SUCCESS)
 				LoadMenuTexture(iconfile, icon_png_file_index);
 
+			// PS1 icons are 16x16: draw them 3x, like memory card (VMC) icons
+			if ((selected_entry->flags & SAVE_FLAG_PS1) && menu_textures[icon_png_file_index].texture &&
+				menu_textures[icon_png_file_index].width <= 16 && menu_textures[icon_png_file_index].height <= 16)
+			{
+				menu_textures[icon_png_file_index].height = 48;
+				menu_textures[icon_png_file_index].width = 48;
+			}
+
 			if (apollo_config.doAni && menu_id != MENU_PATCH_VIEW && menu_id != MENU_CODE_OPTIONS)
 				Draw_CheatsMenu_Selection_Ani();
 			break;
