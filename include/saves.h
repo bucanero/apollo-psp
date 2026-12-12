@@ -95,6 +95,8 @@ enum cmd_code_enum
     CMD_EXTRACT_ARCHIVE,
     CMD_URL_DOWNLOAD,
     CMD_NET_WEBSERVER,
+    CMD_NET_LAN_HOST,
+    CMD_NET_LAN_CONNECT,
 
 // SFO patches
     SFO_CHANGE_TITLE_ID,
@@ -198,6 +200,7 @@ typedef struct
 list_t * ReadUsbList(const char* userPath);
 list_t * ReadUserList(const char* userPath);
 list_t * ReadOnlineList(const char* urlPath);
+int is_official_db(const char* url);
 list_t * ReadOnlineListFiltered(const char* urlPath, int filter);
 extern int online_filter;
 list_t * ReadBackupList(const char* userPath);
@@ -214,6 +217,8 @@ int ReadOnlineSaves(save_entry_t * game);
 int ReadBackupCodes(save_entry_t * bup);
 
 int network_up(void);
+int network_get_ip(char* ip, size_t len);
+int network_get_netmask(char* mask, size_t len);
 int http_init(void);
 void http_end(void);
 int http_download(const char* url, const char* filename, const char* local_dst, int show_progress);
@@ -238,6 +243,7 @@ void end_progress_bar(void);
 #define show_message(...)	show_dialog(DIALOG_TYPE_OK, __VA_ARGS__)
 
 int init_loading_screen(const char* msg);
+int show_multi_dialog(const char** options, const char* msg);
 void stop_loading_screen(void);
 
 void execCodeCommand(code_entry_t* code, const char* codecmd);

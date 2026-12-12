@@ -17,6 +17,7 @@
 #include "utils.h"
 #include "common.h"
 #include "psppad.h"
+#include "lan_host.h"
 
 //Font
 #include "libfont.h"
@@ -393,6 +394,13 @@ void update_hdd_path(char* path)
 
 void update_db_path(char* path)
 {
+	// connected to a LAN host ("Find saves on LAN")
+	if (lan_db_url[0])
+	{
+		strcpy(path, lan_db_url);
+		return;
+	}
+
 	strcpy(path, apollo_config.save_db);
 }
 
