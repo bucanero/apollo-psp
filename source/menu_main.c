@@ -11,6 +11,7 @@
 #include "common.h"
 #include "utils.h"
 #include "ps1card.h"
+#include "lan_host.h"
 
 extern save_list_t hdd_saves;
 extern save_list_t usb_saves;
@@ -157,10 +158,20 @@ static void SetMenu(int id)
 				vmc_saves.list = NULL;
 			}
 
+		case MENU_ONLINE_DB: //Cheats Online Menu
+			// leaving a LAN host: the next visit reads the configured database again
+			// (MENU_VMC_SAVES falls through to here)
+			if (menu_id == MENU_ONLINE_DB && lan_db_url[0] && id == MENU_MAIN_SCREEN)
+			{
+				lan_db_url[0] = 0;
+				UnloadGameList(online_saves.list);
+				online_saves.list = NULL;
+			}
+			// fall through
+
 		case MENU_MAIN_SCREEN: //Main Menu
 		case MENU_USB_SAVES: //USB Saves Menu
 		case MENU_HDD_SAVES: //HHD Saves Menu
-		case MENU_ONLINE_DB: //Cheats Online Menu
 		case MENU_FTP_SAVES: //FTP Online Menu
 		case MENU_USER_BACKUP: //Backup Menu
 			if (menu_textures[icon_png_file_index].texture)
@@ -343,7 +354,12 @@ static void SetMenu(int id)
 
 			if (selected_entry->flags & SAVE_FLAG_ONLINE)
 			{
-				snprintf(iconfile, sizeof(iconfile), APOLLO_LOCAL_CACHE "%s.PNG", selected_entry->title_id);
+				// other databases' icons (a LAN host's, ...) aren't the official ones: their own file, always downloaded
+				int official = is_official_db(selected_entry->path);
+
+				snprintf(iconfile, sizeof(iconfile), APOLLO_LOCAL_CACHE "%s%s.PNG", official ? "" : "URL_", selected_entry->title_id);
+				if (!official)
+					unlink_secure(iconfile);
 
 				if (selected_entry->flags & SAVE_FLAG_PSP && file_exists(iconfile) != SUCCESS)
 					http_download(selected_entry->path, "ICON0.PNG", iconfile, 1);
@@ -903,6 +919,29 @@ static void doSaveDetailsMenu(void)
 	Draw_CheatsMenu_View(selected_entry->name);
 }
 
+static void openLanHost(void)
+{
+	if (online_saves.list)
+	{
+		UnloadGameList(online_saves.list);
+		online_saves.list = NULL;
+	}
+
+	SetMenu(MENU_ONLINE_DB);
+
+	// the host's lists couldn't be read: stay here
+	if (menu_id != MENU_ONLINE_DB)
+	{
+		lan_db_url[0] = 0;
+		return;
+	}
+
+	// SetMenu() only records where a menu was opened from when that isn't the
+	// menu it was opened from itself: opened here, from the patch menu, leaving
+	// a game would come back here. The Online DB's own way back is the main screen.
+	last_menu_id[MENU_ONLINE_DB] = MENU_MAIN_SCREEN;
+}
+
 static void doPatchMenu(void)
 {
 	// Check the pads.
@@ -923,6 +962,14 @@ static void doPatchMenu(void)
 
 		if (selected_centry->type == PATCH_COMMAND)
 			execCodeCommand(selected_centry, selected_centry->codes);
+
+		// "Find saves on LAN" picked a host: browse it in the save database menu
+		if (lan_connect_request)
+		{
+			lan_connect_request = 0;
+			openLanHost();
+			return;
+		}
 
 		if (selected_centry->activated)
 		{

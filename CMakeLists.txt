@@ -83,6 +83,7 @@ add_executable(${PROJECT_NAME}
   source/ahx.c
   source/ciso.c
   source/parsedreg.c
+  source/lan_host.c
 )
 
 target_link_libraries(${PROJECT_NAME}
