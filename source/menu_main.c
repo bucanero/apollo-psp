@@ -122,8 +122,11 @@ static code_entry_t* LoadOnlineSaveDetails(void)
 				break;
 			}
 
+	char url[256];
+
 	asprintf(&centry->codes, "Game: %s\nTitle ID: %s\nFile: %s\n%s%s\n----- Details -----\n%s\n",
-		selected_entry->name, selected_entry->title_id, selected_centry->file, selected_entry->path, selected_centry->file, centry->file);
+		selected_entry->name, selected_entry->title_id, selected_centry->file,
+		url_to_display(selected_entry->path, url, sizeof(url)), selected_centry->file, centry->file);
 	free(centry->file);
 	centry->file = NULL;
 
@@ -361,6 +364,14 @@ static void SetMenu(int id)
 
 			if (iconfile[0] && file_exists(iconfile) == SUCCESS)
 				LoadMenuTexture(iconfile, icon_png_file_index);
+
+			// PS1 icons are 16x16: draw them 3x, like memory card (VMC) icons
+			if ((selected_entry->flags & SAVE_FLAG_PS1) && menu_textures[icon_png_file_index].texture &&
+				menu_textures[icon_png_file_index].width <= 16 && menu_textures[icon_png_file_index].height <= 16)
+			{
+				menu_textures[icon_png_file_index].height = 48;
+				menu_textures[icon_png_file_index].width = 48;
+			}
 
 			if (apollo_config.doAni && menu_id != MENU_PATCH_VIEW && menu_id != MENU_CODE_OPTIONS)
 				Draw_CheatsMenu_Selection_Ani();
