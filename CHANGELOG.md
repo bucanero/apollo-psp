@@ -4,8 +4,6 @@ All notable changes to the `apollo-psp` project will be documented in this file.
 
 ## [Unreleased]()
 
-## [v2.5.0](https://github.com/bucanero/apollo-psp/releases/tag/v2.5.0) - 2026-12-15
-
 ### Added
 
 * PS1 Virtual Memory Cards: apply cheat codes to saves stored on VMC images
