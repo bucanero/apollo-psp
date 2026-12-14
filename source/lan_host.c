@@ -24,6 +24,7 @@
 *   the one the user picks (lan_db_url) until they leave it.
 */
 
+#define _GNU_SOURCE     // asprintf()
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,8 +44,7 @@
 #include <lan_discovery.h>
 #include "lan_host.h"
 
-#define LAN_HOST_PORT       8080
-#define LAN_HOST_ZIP        APOLLO_LOCAL_CACHE "lanhost.zip"
+#define LAN_HOST_ZIP        APOLLO_LOCAL_CACHE "lanhost%d.zip"     // one per download (see export_save)
 #define LAN_HOST_PNG        APOLLO_LOCAL_CACHE "lanhost.png"
 
 // Apollo's discovery protocol (dbglogger's lan_discovery.h), set before every
@@ -62,7 +62,8 @@ enum { HOST_PSP, HOST_PS1, HOST_PLAT_COUNT };
 
 static const char* plat_names[HOST_PLAT_COUNT] = { "PSP", "PS1" };
 
-// Storage devices searched for saves (ef0: is the PSP Go's internal storage)
+// Storage devices searched for saves (ef0: is the PSP Go's internal storage:
+// only on a PSP Go, see build_index)
 static const char* host_devs[] = { "ms0", "ef0" };
 
 typedef struct
@@ -83,6 +84,7 @@ static struct
 	int per_plat[HOST_PLAT_COUNT];
 
 	pthread_mutex_t lock;
+	int zip_id;         // the last download's zip file number
 
 	volatile int disc_run;
 	pthread_t disc_tid;
@@ -237,6 +239,10 @@ static void build_index(void)
 
 	for (int i = 0; i < (int) countof(host_devs); i++)
 	{
+		// other models have no ef0:, and opening a path on it there stops the app
+		if (strcmp(host_devs[i], "ef0") == 0 && !is_psp_go())
+			continue;
+
 		// PSP/SAVEDATA: the system's saves
 		snprintf(path, sizeof(path), PSP_SAVES_PATH_HDD, host_devs[i]);
 		if (dir_exists(path) == SUCCESS)
@@ -267,41 +273,53 @@ static void psv_filename(char* psv, size_t len, const char* path, const char* di
 	strncat(psv, ".PSV", len - strlen(psv) - 1);
 }
 
-// The save zipped as the official Online DB has it, in a malloc'd buffer
-static uint8_t* export_save(const host_save_t* s, size_t* size)
+// The save zipped as the official Online DB has it, in a new file in the
+// cache (as the save web server does: the server sends the file, and
+// lan_host_stop() deletes them). Returns the file's malloc'd path, or NULL.
+static char* export_save(const host_save_t* s)
 {
 	char tmp[256];
-	uint8_t* data = NULL;
-	int ok;
+	char* zip;
+	int ok = 0;
 
 	pthread_mutex_lock(&host.lock);
-	unlink_secure(LAN_HOST_ZIP);
+
+	if (asprintf(&zip, LAN_HOST_ZIP, ++host.zip_id) < 0)
+	{
+		pthread_mutex_unlock(&host.lock);
+		return NULL;
+	}
 
 	if (s->plat == HOST_PSP)
 	{
 		// the zip holds the save folder
 		parent_dir(tmp, sizeof(tmp), s->path);
-		ok = zip_directory(tmp, s->path, LAN_HOST_ZIP);
+		ok = zip_directory(tmp, s->path, zip);
 	}
 	else
 	{
 		psv_filename(tmp, sizeof(tmp), APOLLO_LOCAL_CACHE, s->dir_name);
 		unlink_secure(tmp);
-		ok = openMemoryCard(s->path, 0) && saveSingleSave(APOLLO_LOCAL_CACHE, s->slot, PS1SAVE_PSV) &&
-			zip_file(tmp, LAN_HOST_ZIP);
+		if (!openMemoryCard(s->path, 0))
+			LOG("[LAN host] can't open card %s", s->path);
+		else if (!saveSingleSave(APOLLO_LOCAL_CACHE, s->slot, PS1SAVE_PSV))
+			LOG("[LAN host] can't export slot %d to %s", s->slot, tmp);
+		else
+			ok = zip_file(tmp, zip);
 		unlink_secure(tmp);
 	}
 
-	if (!ok || read_buffer(LAN_HOST_ZIP, &data, size) != SUCCESS)
-		data = NULL;
-
-	unlink_secure(LAN_HOST_ZIP);
 	pthread_mutex_unlock(&host.lock);
 
-	if (!data)
+	if (!ok || file_exists(zip) != SUCCESS)
+	{
 		LOG("[LAN host] error zipping %s save '%s'", plat_names[s->plat], s->dir_name);
+		unlink_secure(zip);
+		free(zip);
+		return NULL;
+	}
 
-	return data;
+	return zip;
 }
 
 // A save's icon as a malloc'd PNG (PSP: ICON0.PNG, PS1: the 16x16 card icon), or NULL
@@ -474,18 +492,16 @@ static int lan_host_handler(web_request_t* req, web_response_t* out, void* usr_d
 	{
 		char* end;
 		long n = strtol(file, &end, 10);
-		size_t size;
-		uint8_t* data;
 
 		if (end == file || strcmp(end, ".zip") != 0 || n < 0 || n >= host.count ||
 			host.saves[n].plat != plat || strcmp(host.saves[n].key, key) != 0)
 			return 0;
 
 		LOG("[LAN host] sending %s save '%s'", plat_names[plat], host.saves[n].dir_name);
-		if ((data = export_save(&host.saves[n], &size)) == NULL)
-			return 0;
 
-		return text_reply(out, (char*) data, size, ".zip");
+		// a file response: the server sends the file and frees the path
+		out->data = export_save(&host.saves[n]);
+		return (out->data != NULL);
 	}
 }
 
@@ -541,6 +557,7 @@ int lan_host_start(const char* sys_name)
 	build_index();
 
 	pthread_mutex_init(&host.lock, NULL);
+	host.zip_id = 0;
 
 	if (!web_server_start(LAN_HOST_PORT, lan_host_handler, NULL))
 	{
@@ -552,7 +569,20 @@ int lan_host_start(const char* sys_name)
 	make_disc_info(sys_name);
 	apollo_discover_setup();
 	host.disc_run = 1;
-	if (pthread_create(&host.disc_tid, NULL, discovery_thread, NULL) != 0)
+	{
+		// a small stack: thread stacks come from the little memory the heap leaves
+		pthread_attr_t attr;
+		int ret;
+
+		pthread_attr_init(&attr);
+		pthread_attr_setstacksize(&attr, 32 * 1024);
+		ret = pthread_create(&host.disc_tid, &attr, discovery_thread, NULL);
+		pthread_attr_destroy(&attr);
+
+		if (ret != 0)
+			host.disc_run = 0;
+	}
+	if (!host.disc_run)
 	{
 		LOG("[LAN host] discovery thread not started: manual IP only");
 		host.disc_run = 0;
@@ -571,6 +601,17 @@ void lan_host_stop(void)
 
 	web_server_stop();
 	pthread_mutex_destroy(&host.lock);
+
+	// the downloads' zip files (the server is stopped: none is being sent)
+	for (int i = 1; i <= host.zip_id; i++)
+	{
+		char zip[64];
+
+		snprintf(zip, sizeof(zip), LAN_HOST_ZIP, i);
+		unlink_secure(zip);
+	}
+	host.zip_id = 0;
+
 	free_index();
 }
 
@@ -610,4 +651,21 @@ int lan_host_url(const lan_disc_host_t* h, char* url, size_t len)
 	lan_disc_get_field(h->info, "db", db, sizeof(db));
 
 	return snprintf(url, len, "http://%s:%s%s%s", h->ip, port, (db[0] == '/') ? "" : "/", db) < (int) len;
+}
+
+int lan_local_ip(char* ip, size_t len)
+{
+	return network_get_ip(ip, len);
+}
+
+int lan_host_url_ip(const char* ip, char* url, size_t len)
+{
+	unsigned int a, b, c, d;
+	char extra;
+
+	// four numbers, nothing after them but spaces
+	if (sscanf(ip, "%u.%u.%u.%u %c", &a, &b, &c, &d, &extra) != 4 || a > 255 || b > 255 || c > 255 || d > 255)
+		return 0;
+
+	return snprintf(url, len, "http://%u.%u.%u.%u:%d/db/", a, b, c, d, LAN_HOST_PORT) < (int) len;
 }

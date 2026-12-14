@@ -77,9 +77,14 @@ int zip_directory(const char* basedir, const char* inputdir, const char* output_
     }
 
     walk_zip_directory(basedir, inputdir, archive);
-    ret = zip_close(archive);
+    if (zip_close(archive) != 0)
+    {
+        LOG("Failed to write zip file '%s': %s", output_filename, zip_strerror(archive));
+        zip_discard(archive);
+        return 0;
+    }
 
-    return (ret == ZIP_ER_OK);
+    return 1;
 }
 
 int zip_file(const char* input_file, const char* output_filename)
@@ -113,7 +118,14 @@ int zip_file(const char* input_file, const char* output_filename)
 		LOG("Failed to add file to zip: %s", input_file);
 	}
 
-	return (zip_close(archive) == ZIP_ER_OK);
+	if (zip_close(archive) != 0)
+	{
+		LOG("Failed to write zip file '%s': %s", output_filename, zip_strerror(archive));
+		zip_discard(archive);
+		return 0;
+	}
+
+	return 1;
 }
 
 static int unpack_zip_file(struct zip_file* zfd, const char* path, uint8_t* buf)

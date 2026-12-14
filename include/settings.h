@@ -47,3 +47,4 @@ extern menu_option_t menu_options[];
 extern app_config_t apollo_config;
 
 void update_callback(int sel);
+int is_psp_go(void);
