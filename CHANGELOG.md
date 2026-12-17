@@ -4,7 +4,7 @@ All notable changes to the `apollo-psp` project will be documented in this file.
 
 ## [Unreleased]()
 
-## [v2.5.0](https://github.com/bucanero/apollo-psp/releases/tag/v2.5.0) - 2026-12-15
+## [v2.5.0](https://github.com/bucanero/apollo-psp/releases/tag/v2.5.0) - 2026-12-25
 
 ### Added
 
@@ -15,6 +15,9 @@ All notable changes to the `apollo-psp` project will be documented in this file.
 * Online Database and FTP backups: press `SELECT` to filter the list by platform (All, PSP, PS1).
 * Footer help shows the `SELECT` button on save lists
   - `SELECT` selects saves on the USB, HDD and Virtual Memory Card lists, and filters the Online Database
+* LAN Save Sharing (Network Tools): copy saves between Apollo apps on the same network (PS2, PS3, PS4, PSP, Vita and Dreamcast)
+  - "LAN Save Sharing: Start host mode" shares this system's PSP saves, and the PS1 saves in its virtual memory cards, with the other Apollo apps, and shows the host's IP address
+  - "LAN Save Sharing: Connect to a host" finds the hosts on the network, and lists the host's PSP and PS1 saves to download, like the Online Database
 * Apollo Patch Engine v3.0.0
   - MGS Peace Walker decryption support for PSP saves.
   - Fletcher-16 and Fletcher-32 checksums.
@@ -36,10 +39,13 @@ All notable changes to the `apollo-psp` project will be documented in this file.
   - Truncated or malformed save files are rejected on import, instead of reading past the end of the file
   - `.PSV` imports check the save signature (a bad or missing signature is logged, and the save is still imported)
   - Exported `.PSV` files could carry garbage in the save filename field
+* PS1 Classics: the PS1 save patches are only offered on the memory card entries, where they apply
+* FTP and Online Database URLs are shown on screen without the user name and password
 
 ### Misc
 
-* Add missing translation strings (`Open`, `Filter`, `Apply Changes`)
+* Text is drawn from a single font texture (atlas), for faster screen updates
+* Add missing translation strings (`Open`, `Filter`, `Apply Changes`, LAN Save Sharing, `Upload all Saves to FTP`)
 
 ---
 
