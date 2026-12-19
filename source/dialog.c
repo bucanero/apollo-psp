@@ -6,8 +6,12 @@
 #include <pspdisplay.h>
 #include <pspnet_apctl.h>
 
+#include <mini18n.h>
+
 #include "menu.h"
+#include "saves.h"
 #include "libfont.h"
+#include "psppad.h"
 
 #define PSP_UTILITY_OSK_MAX_TEXT_LENGTH			(512)
 
@@ -337,4 +341,59 @@ int psp_DisplayNetDialog(void)
     }
 
     return (done == PSP_NET_APCTL_STATE_GOT_IP);
+}
+
+#define DIALOG_WINDOW_WIDTH     (420)
+#define DIALOG_WINDOW_HEIGHT    (230)
+
+// A list of options to pick from, drawn by the app (the system dialogs have
+// none). Up/Down move, Cross picks, Circle cancels. Returns the option's
+// index, or -1 if cancelled. `options` ends with NULL (fits about 9).
+int show_multi_dialog(const char** options, const char* msg)
+{
+    SDL_Rect rect = {
+        (SCREEN_WIDTH - DIALOG_WINDOW_WIDTH)/2,
+        (SCREEN_HEIGHT - DIALOG_WINDOW_HEIGHT)/2,
+        DIALOG_WINDOW_WIDTH,
+        DIALOG_WINDOW_HEIGHT };
+    int sel = 0;
+
+    do {
+        SDL_RenderClear(renderer);
+        DrawBackgroundTexture(0, 0xFF);
+
+        SDL_SetRenderDrawColor(renderer, 0xA0, 0xA0, 0xA0, SDL_ALPHA_OPAQUE);
+        SDL_RenderFillRect(renderer, &rect);
+        DrawTexture(&menu_textures[help_png_index], rect.x + 2, rect.y + 2, 0, rect.w - 4, rect.h - 4, 0xFFFFFF00 | 0xFF);
+
+        SetFontSize(APP_FONT_SIZE_DESCRIPTION);
+        SetFontColor(0xFFFFFF00 | 0xFF, 0);
+        SetFontAlign(FONT_ALIGN_SCREEN_CENTER);
+        DrawString(0, rect.y + 10, msg);
+
+        for (int i = 0; options[i] != NULL; i++)
+        {
+            if (sel == i)
+                DrawTexture(&menu_textures[mark_line_png_index], rect.x, rect.y + 34 + (i*18), 0, rect.w, menu_textures[mark_line_png_index].height, 0xFFFFFF00 | 0xFF);
+
+            DrawString(0, rect.y + 34 + (i*18), options[i]);
+        }
+
+        DrawFormatString(0, rect.y + rect.h - 24, "%c %s   %c %s", CHAR_BTN_X, _("OK"), CHAR_BTN_O, _("Cancel"));
+        SetFontAlign(FONT_ALIGN_LEFT);
+        SDL_RenderPresent(renderer);
+
+        pspPadUpdate();
+        if (pspPadGetButtonPressed(PSP_CTRL_CIRCLE))
+            return (-1);
+
+        if (pspPadGetButtonPressed(PSP_CTRL_UP) && sel > 0)
+            sel--;
+
+        if (pspPadGetButtonPressed(PSP_CTRL_DOWN) && options[sel+1] != NULL)
+            sel++;
+
+    } while (!pspPadGetButtonPressed(PSP_CTRL_CROSS));
+
+    return (sel);
 }

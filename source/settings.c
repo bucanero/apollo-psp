@@ -307,7 +307,9 @@ static void ftp_url_callback(int sel)
 		show_message("%s\n%s\n\n%s", _("Error! Couldn't connect to FTP server"), apollo_config.ftp_url, _("Check debug logs for more information"));
 }
 
-static int is_psp_go(void)
+// 1 on a PSP Go: ef0: (its internal storage) is there. Other models have
+// no ef0:, and must not open paths on it.
+int is_psp_go(void)
 {
     SceDevInf inf;
     SceDevctlCmd cmd;

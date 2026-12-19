@@ -39,6 +39,30 @@ int network_up(void)
 	return HTTP_SUCCESS;
 }
 
+// The PSP's IP address and subnet mask on the access point (dotted quads)
+static int network_get_info(int code, char* out, size_t len)
+{
+	union SceNetApctlInfo info;
+
+	memset(&info, 0, sizeof(info));
+	if (!net_up || sceNetApctlGetInfo(code, &info) < 0)
+		return 0;
+
+	// ip and subNetMask are both 16 bytes at the start of the union
+	snprintf(out, len, "%.15s", (code == PSP_NET_APCTL_INFO_SUBNETMASK) ? info.subNetMask : info.ip);
+	return (out[0] != 0);
+}
+
+int network_get_ip(char* ip, size_t len)
+{
+	return network_get_info(PSP_NET_APCTL_INFO_IP, ip, len);
+}
+
+int network_get_netmask(char* mask, size_t len)
+{
+	return network_get_info(PSP_NET_APCTL_INFO_SUBNETMASK, mask, len);
+}
+
 int http_init(void)
 {
 	int ret = 0;

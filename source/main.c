@@ -10,6 +10,7 @@
 #include <pspctrl.h>
 #include <pspaudio.h>
 #include <pspthreadman.h>
+#include <pspmoduleinfo.h>
 #include <mini18n.h>
 
 #include "saves.h"
@@ -17,6 +18,13 @@
 #include "utils.h"
 #include "common.h"
 #include "psppad.h"
+#include "lan_host.h"
+
+// The heap takes all free memory but this much. The rest is what the system
+// allocates from on our behalf: thread stacks, the network modules and their
+// buffers, sockets. The default (512 KB) left too little for the LAN host's
+// web server and discovery threads ("[web] thread error" on hardware).
+PSP_HEAP_THRESHOLD_SIZE_KB(2048);
 
 //Font
 #include "libfont.h"
@@ -393,6 +401,13 @@ void update_hdd_path(char* path)
 
 void update_db_path(char* path)
 {
+	// connected to a LAN host ("LAN Save Sharing: Connect to a host")
+	if (lan_db_url[0])
+	{
+		strcpy(path, lan_db_url);
+		return;
+	}
+
 	strcpy(path, apollo_config.save_db);
 }
 
